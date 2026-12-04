@@ -37,7 +37,8 @@ jobs:
             pkg-config \
             libboost-dev \
             libeigen3-dev \
-            nlohmann-json3-dev
+            nlohmann-json3-dev \
+            rpm
 
       - name: Build HELICS Cache
         id: cache-helics
@@ -80,6 +81,7 @@ jobs:
         run: |
           cmake -S . -B ${{github.workspace}}/build \
           -G Ninja \
+          -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
           -DCMAKE_INSTALL_PREFIX=~/.temp/GridLAB-D \
           -DGLD_USE_HELICS=ON \
           -DGLD_HELICS_DIR=~/.cache/HELICS \
@@ -240,16 +242,24 @@ jobs:
       #     cmake --build ./build --config ${{env.BUILD_TYPE}} --parallel $threads
       #     cmake --install ./build
 
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          "${env:ProgramFiles(x86)}\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Package
         shell: pwsh
         working-directory: ${{github.workspace}}/out/build/ci-windows
-        run: cpack CPackConfig.cmake
+        run: cpack -C Release CPackConfig.cmake
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v7
         with:
           name: Windows Package
-          path: ${{github.workspace}}/out/build/ci-windows/packages/_CPack_Packages
+          path: |
+            ${{github.workspace}}/out/build/ci-windows/packages
+            !${{github.workspace}}/out/build/ci-windows/packages/_CPack_Packages
 
   macos-build:
     strategy:
