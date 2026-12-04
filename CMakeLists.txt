@@ -682,8 +682,11 @@ install(TARGETS
 )
 
 
-# Tell CPack not to re-build before packaging (the CI workflow already built everything)
-set(CPACK_SET_DESTDIR ON)
+# Stage package contents relative to the package root. ON breaks NSIS on Windows
+# (absolute C:/ install prefix gets appended to the staging dir) and bakes the
+# build machine's install prefix into STGZ/TGZ archives.
+set(CPACK_SET_DESTDIR OFF)
+# Don't make 'install' (and thus CPack) depend on rebuilding ALL
 set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY ON)
 
 include(cmake/CPackConfig.cmake)

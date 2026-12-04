@@ -266,6 +266,7 @@ jobs:
       matrix:
         include:
           - os: macos-26
+            arch: arm64
     runs-on: ${{matrix.os}}
 
     steps:

@@ -23,9 +23,11 @@ IF (WIN32 OR MSYS OR MINGW OR CYGWIN)
     set(CPACK_NSIS_INSTALLER_ICON_CODE "")
     set(CPACK_NSIS_INSTALLER_MUI_ICON_CODE "")
     set(CPACK_NSIS_INSTALL_ROOT "$PROGRAMFILES")
-    set(CPACK_NSIS_MODIFY_PATH "OFF") # TODO: fix the path-too-long error this flag can cause
     set(CPACK_BINARY_ZIP "ON")
     set(CPACK_BINARY_NSIS "ON")
+    # Offers to add GridLAB-D to PATH. Stock NSIS limits strings to 1024 chars:
+    # the installer warns and skips if PATH > 1023 chars, and truncates PATH if
+    # existing PATH + ";<install>\bin" exceeds 1023 chars (~980 char PATH).
     set(CPACK_NSIS_MODIFY_PATH "ON")
     #    set(CPACK_BINARY_WIX "ON")
     set(CPACK_SOURCE_GENERATOR "ZIP")
@@ -52,7 +54,6 @@ ELSEIF (UNIX AND NOT APPLE)
     set(CPACK_BINARY_DEB "ON")
     set(CPACK_BINARY_RPM "ON")
     set(CPACK_BINARY_STGZ "ON")
-    set(CPACK_SET_DESTDIR "OFF")
     set(CPACK_SOURCE_GENERATOR "TGZ;ZIP")
     set(CPACK_SOURCE_TGZ "ON")
     set(CPACK_SOURCE_ZIP "ON")
