@@ -1,0 +1,285 @@
+// Regression test for NR constant-current phase-angle rotation on parented
+// child triplex_load objects across step voltage-angle shifts and service
+// deactivation (out_svc).
+//
+// Exercises:
+//  - Service 1: grandchild ZIP 100% constant-current load on leg 12 (PF 0.95 lag)
+//  - Service 2: stepped resistive load (0 -> 13.5 kW -> 0) shifting V_12 angle
+//               from -0.73 deg (00:00) to -2.35 deg (00:01) to -0.51 deg (00:02)
+//  - Service 3: child triplex_load combining leg 1 ZIP constant current,
+//               leg 2 leading manual constant_current_2, and leg 12 manual constant_current_12
+//  - Service 4: child triplex_load deactivated via out '2025-09-01 00:00:30'
+//               (must remain exact 0 W, 0 var at 00:01 and 00:02)
+//
+// All asserted values match FBS to 6 significant digits.
+
+clock {
+    timezone PST8PDT;
+    starttime '2025-09-01 00:00:00';
+    stoptime '2025-09-01 00:03:00';
+}
+
+module powerflow {
+    solver_method NR;
+};
+module tape;
+module assert;
+
+object transformer_configuration {
+    name poletop_25kva;
+    connect_type SINGLE_PHASE_CENTER_TAPPED;
+    install_type POLETOP;
+    primary_voltage 2400;
+    secondary_voltage 120;
+    power_rating 25.0;
+    powerA_rating 25.0;
+    resistance 0.01;
+    reactance 0.06;
+}
+
+object node {
+    name primary_swing;
+    bustype SWING;
+    phases A;
+    nominal_voltage 2400;
+    voltage_A 2400.0+0.0j;
+}
+
+object transformer {
+    name xfmr_25kva;
+    phases AS;
+    from primary_swing;
+    to secondary_bus;
+    configuration poletop_25kva;
+}
+
+object triplex_node {
+    name secondary_bus;
+    phases AS;
+    nominal_voltage 120;
+}
+
+// Service 1: child triplex_load (100% ZIP constant current, leg 12, PF 0.95 lagging)
+// parented through service_meter_1 -> secondary_bus.
+object triplex_meter {
+    name service_meter_1;
+    parent secondary_bus;
+    phases AS;
+    nominal_voltage 120;
+}
+
+object triplex_load {
+    name child_load_100I;
+    parent service_meter_1;
+    phases AS;
+    nominal_voltage 120;
+    base_power_12 2290.0;
+    power_fraction_12 0.0;
+    current_fraction_12 1.0;
+    impedance_fraction_12 0.0;
+    power_pf_12 0.95;
+    current_pf_12 0.95;
+    impedance_pf_12 0.95;
+}
+
+// Service 2: stepped resistive load (0 -> 13.5 kW -> 0) to induce
+// -1.63 deg and +1.84 deg secondary voltage phase-angle shifts.
+object triplex_meter {
+    name service_meter_2;
+    parent secondary_bus;
+    phases AS;
+    nominal_voltage 120;
+}
+
+object triplex_load {
+    name step_resistive_load;
+    parent service_meter_2;
+    phases AS;
+    nominal_voltage 120;
+    impedance_fraction_12 1.0;
+    current_fraction_12 0.0;
+    power_fraction_12 0.0;
+    impedance_pf_12 1.0;
+    object player {
+        property base_power_12;
+        file ../data_nr_child_triplex_step.player;
+    };
+}
+
+// Service 3: child triplex_load combining leg 1 ZIP I, leg 2 manual leading I,
+// and leg 12 manual lagging I.
+object triplex_meter {
+    name service_meter_3;
+    parent secondary_bus;
+    phases AS;
+    nominal_voltage 120;
+}
+
+object triplex_load {
+    name child_load_legs_manual;
+    parent service_meter_3;
+    phases AS;
+    nominal_voltage 120;
+    base_power_1 600.0;
+    power_fraction_1 0.0;
+    current_fraction_1 1.0;
+    impedance_fraction_1 0.0;
+    current_pf_1 0.90;
+    constant_current_2 5.0+2.5j;
+    constant_current_12 2.5-1.5j;
+}
+
+// Service 4: child triplex_load deactivated at 00:00:30 via out_svc.
+object triplex_meter {
+    name service_meter_4;
+    parent secondary_bus;
+    phases AS;
+    nominal_voltage 120;
+}
+
+object triplex_load {
+    name child_load_out_svc;
+    parent service_meter_4;
+    phases AS;
+    nominal_voltage 120;
+    out '2025-09-01 00:00:30';
+    base_power_12 1800.0;
+    power_fraction_12 0.0;
+    current_fraction_12 1.0;
+    impedance_fraction_12 0.0;
+    current_pf_12 0.92;
+}
+
+// ---- Service 1 assertions (00:00, 00:01, 00:02) ----
+object double_assert {
+    parent service_meter_1;
+    target measured_real_power;
+    within 0.05;
+    in '2025-09-01 00:00:00';
+    out '2025-09-01 00:00:30';
+    value 2161.38;
+}
+object double_assert {
+    parent service_meter_1;
+    target measured_reactive_power;
+    within 0.05;
+    in '2025-09-01 00:00:00';
+    out '2025-09-01 00:00:30';
+    value 710.412;
+}
+object double_assert {
+    parent service_meter_1;
+    target measured_real_power;
+    within 0.05;
+    in '2025-09-01 00:01:00';
+    out '2025-09-01 00:01:30';
+    value 2153.22;
+}
+object double_assert {
+    parent service_meter_1;
+    target measured_reactive_power;
+    within 0.05;
+    in '2025-09-01 00:01:00';
+    out '2025-09-01 00:01:30';
+    value 707.729;
+}
+object double_assert {
+    parent service_meter_1;
+    target measured_real_power;
+    within 0.05;
+    in '2025-09-01 00:02:00';
+    out '2025-09-01 00:02:30';
+    value 2166.59;
+}
+object double_assert {
+    parent service_meter_1;
+    target measured_reactive_power;
+    within 0.05;
+    in '2025-09-01 00:02:00';
+    out '2025-09-01 00:02:30';
+    value 712.125;
+}
+
+// ---- Service 3 assertions (legs 1, 2, 12; ZIP + manual; 00:00, 00:01, 00:02) ----
+object double_assert {
+    parent service_meter_3;
+    target measured_real_power;
+    within 0.05;
+    in '2025-09-01 00:00:00';
+    out '2025-09-01 00:00:30';
+    value 1728.72;
+}
+object double_assert {
+    parent service_meter_3;
+    target measured_reactive_power;
+    within 0.05;
+    in '2025-09-01 00:00:00';
+    out '2025-09-01 00:00:30';
+    value 319.303;
+}
+object double_assert {
+    parent service_meter_3;
+    target measured_real_power;
+    within 0.05;
+    in '2025-09-01 00:01:00';
+    out '2025-09-01 00:01:30';
+    value 1722.19;
+}
+object double_assert {
+    parent service_meter_3;
+    target measured_reactive_power;
+    within 0.05;
+    in '2025-09-01 00:01:00';
+    out '2025-09-01 00:01:30';
+    value 318.096;
+}
+object double_assert {
+    parent service_meter_3;
+    target measured_real_power;
+    within 0.05;
+    in '2025-09-01 00:02:00';
+    out '2025-09-01 00:02:30';
+    value 1732.89;
+}
+object double_assert {
+    parent service_meter_3;
+    target measured_reactive_power;
+    within 0.05;
+    in '2025-09-01 00:02:00';
+    out '2025-09-01 00:02:30';
+    value 320.073;
+}
+
+// ---- Service 4 assertions (active at 00:00, deactivated out_svc at 00:01 and 00:02) ----
+object double_assert {
+    parent service_meter_4;
+    target measured_real_power;
+    within 0.05;
+    in '2025-09-01 00:00:00';
+    out '2025-09-01 00:00:30';
+    value 1645.25;
+}
+object double_assert {
+    parent service_meter_4;
+    target measured_reactive_power;
+    within 0.05;
+    in '2025-09-01 00:00:00';
+    out '2025-09-01 00:00:30';
+    value 700.875;
+}
+object double_assert {
+    parent service_meter_4;
+    target measured_real_power;
+    within 1e-6;
+    in '2025-09-01 00:01:00';
+    out '2025-09-01 00:02:30';
+    value 0.0;
+}
+object double_assert {
+    parent service_meter_4;
+    target measured_reactive_power;
+    within 1e-6;
+    in '2025-09-01 00:01:00';
+    out '2025-09-01 00:02:30';
+    value 0.0;
+}
