@@ -23,6 +23,7 @@ EXPORT STATUS node_map_current_update_function(OBJECT *nodeObj,
                                                OBJECT *callObj);
 EXPORT STATUS attach_vfd_to_node(OBJECT *obj, OBJECT *calledVFD);
 EXPORT STATUS node_update_shunt_values(OBJECT *obj);
+EXPORT STATUS node_update_load_values(OBJECT *obj);
 
 #define I_INJ(V, S, Z, I) \
     (I_S(S, V) + ((Z.IsFinite()) ? I_Z(Z, V) : gld::complex(0.0)) + I_I(I))
@@ -339,6 +340,8 @@ public:
     unsigned int NR_number_child_nodes[2]; /// Counter for number of childed nodes
                                            /// we have (for later NR linking)
     node **NR_child_nodes;                 /// Pointer to childed nodes list
+    FUNCTIONADDR NR_self_load_update_fxn;  /// Cached pwr_object_load_update for this node (if load/triplex_load)
+    bool NR_has_child_triplex_loads;       /// True if any NR_child_nodes entry is a child triplex_load
     int *NR_link_table;                    /// Pointer to link list table
 
     double mean_repair_time; /// Node's mean repair time - mainly for swing at
@@ -500,6 +503,9 @@ public:
 
     // Function to map "internal powerflow iteration" current injection updates
     STATUS NR_map_current_update_function(OBJECT *callObj);
+
+    // NR iteration load-update dispatcher (updates self and child triplex_load objects)
+    STATUS NR_update_load_values(void);
 
     friend class link_object;
     friend class meter;             // needs access to current_inj

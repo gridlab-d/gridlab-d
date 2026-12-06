@@ -318,6 +318,8 @@ int node::create(void)
     NR_connected_links[0] = NR_connected_links[1] = 0;
     NR_number_child_nodes[0] = NR_number_child_nodes[1] = 0;
     NR_child_nodes = nullptr;
+    NR_self_load_update_fxn = nullptr;
+    NR_has_child_triplex_loads = false;
 
     NR_node_reference = -1;                                                       // Newton-Raphson bus index, set to -1 initially
     house_present = false;                                                        // House attachment flag
@@ -1728,6 +1730,26 @@ TIMESTAMP node::presync(TIMESTAMP t0)
 
                     // Accumulate the index
                     parNode->NR_number_child_nodes[1]++;
+
+                    // Child triplex_load objects rely on NR's LoadUpdateFxn callback to rotate
+                    // constant-current phasors to the converging bus voltage angle each iteration.
+                    if (!enable_inrush_calculations &&
+                        ((SubNode & SNT_CHILD) == SNT_CHILD) &&
+                        has_phase(PHASE_S) &&
+                        gl_object_isa(obj, "triplex_load", "powerflow"))
+                    {
+                        NR_self_load_update_fxn = (FUNCTIONADDR)(gl_get_function(obj, "pwr_object_load_update"));
+                        if (NR_self_load_update_fxn == nullptr)
+                        {
+                            GL_THROW("node:%d - %s - Failed to map child load_update", obj->id, (obj->name ? obj->name : "Unnamed"));
+                        }
+                        parNode->NR_has_child_triplex_loads = true;
+                        // If parent already populated NR_busdata (e.g., SWING bus in presync), wire dispatcher now
+                        if ((parNode->NR_node_reference >= 0) && (NR_busdata != nullptr))
+                        {
+                            NR_busdata[parNode->NR_node_reference].LoadUpdateFxn = (FUNCTIONADDR)node_update_load_values;
+                        }
+                    }
                 }
 
                 // Unlock
@@ -3954,16 +3976,15 @@ int node::NR_populate(void)
     NR_busdata[NR_node_reference].ExtraCurrentInjFunc = nullptr;
     NR_busdata[NR_node_reference].ExtraCurrentInjFuncObject = nullptr;
 
-    // Extra functions - see if we're a load - map update if we're in the right mode
-    // Could potentially flag this in load/triplex_load - it's primarily needed to keep constant_current-based loads properly rotated
-    // Flagging it could improve performance
+    // Extra functions - see if we're a load or have child triplex_load objects - map update if we're in the right mode
+    // Primarily needed to keep constant_current-based loads properly rotated to the converging NR bus voltage angle
     if ((gl_object_isa(me, "load", "powerflow") || gl_object_isa(me, "triplex_load", "powerflow")) && !enable_inrush_calculations)
     {
         // Map the function
-        NR_busdata[NR_node_reference].LoadUpdateFxn = (FUNCTIONADDR)(gl_get_function(me, "pwr_object_load_update"));
+        NR_self_load_update_fxn = (FUNCTIONADDR)(gl_get_function(me, "pwr_object_load_update"));
 
         // Make sure it worked
-        if (NR_busdata[NR_node_reference].LoadUpdateFxn == nullptr)
+        if (NR_self_load_update_fxn == nullptr)
         {
             GL_THROW("node:%d - %s - Failed to map load_update", me->id, (me->name ? me->name : "Unnamed"));
             /*  TROUBLESHOOT
@@ -3976,7 +3997,16 @@ int node::NR_populate(void)
     else
     {
         // Not a load
-        NR_busdata[NR_node_reference].LoadUpdateFxn = nullptr;
+        NR_self_load_update_fxn = nullptr;
+    }
+
+    if (NR_has_child_triplex_loads && !enable_inrush_calculations)
+    {
+        NR_busdata[NR_node_reference].LoadUpdateFxn = (FUNCTIONADDR)node_update_load_values;
+    }
+    else
+    {
+        NR_busdata[NR_node_reference].LoadUpdateFxn = NR_self_load_update_fxn;
     }
 
     // See if we're FPI (and a parent/stand-alone)
@@ -6111,5 +6141,135 @@ EXPORT STATUS node_update_shunt_values(OBJECT *obj)
 
     // Return
     return temp_status;
+}
+
+// NR iteration load-update dispatcher for root buses with child triplex_load objects
+STATUS node::NR_update_load_values(void)
+{
+    OBJECT *me = object_header(this);
+    STATUS temp_status;
+
+    // Update this bus's own load first (preserving standalone LoadUpdateFxn behavior in solver_nr.cpp)
+    if (NR_self_load_update_fxn != nullptr)
+    {
+        temp_status = ((STATUS (*)(OBJECT *))(*NR_self_load_update_fxn))(me);
+        if (temp_status == FAILED)
+        {
+            return FAILED;
+        }
+    }
+
+    // Only update children that participated in the current timestep (presync cleared
+    // current_accumulated and the object is within its in_svc/out_svc window), so
+    // deactivated or non-participating children are not re-injected and
+    // NR_current_update() is guaranteed to subtract last_child_* in postsync.
+    auto is_child_active = [](const node *child, const OBJECT *child_obj) -> bool {
+        if (child->current_accumulated)
+        {
+            return false;
+        }
+        if (deltatimestep_running > 0)
+        {
+            return (gl_globaldeltaclock >= child_obj->in_svc_double) && (gl_globaldeltaclock <= child_obj->out_svc_double);
+        }
+        if ((gl_globalclock < child_obj->in_svc) || (gl_globalclock > child_obj->out_svc))
+        {
+            return false;
+        }
+        if ((gl_globalclock == child_obj->in_svc) && (child_obj->in_svc_micro != 0))
+        {
+            return false;
+        }
+        return true;
+    };
+
+    // Propagate current NR iteration voltages to active child triplex_load objects,
+    // re-evaluate their voltage-dependent/constant-current load updates, and push
+    // incremental deltas into this root bus's accumulators.
+    if (NR_has_child_triplex_loads && (NR_child_nodes != nullptr))
+    {
+        for (unsigned int child_idx = 0; child_idx < NR_number_child_nodes[1]; child_idx++)
+        {
+            node *child = NR_child_nodes[child_idx];
+            if ((child == nullptr) || (child->NR_self_load_update_fxn == nullptr))
+            {
+                continue;
+            }
+            if ((child->SubNode & SNT_CHILD) != SNT_CHILD)
+            {
+                continue;
+            }
+
+            OBJECT *child_obj = object_header(child);
+            if (!is_child_active(child, child_obj))
+            {
+                continue;
+            }
+
+            // Copy current NR iteration voltages from root bus down to child
+            child->voltage[0] = voltage[0];
+            child->voltage[1] = voltage[1];
+            child->voltage[2] = voltage[2];
+            child->voltaged[0] = voltage[0] + voltage[1];
+            child->voltaged[1] = voltage[1] - voltage[2];
+            child->voltaged[2] = voltage[0] - voltage[2];
+
+            // Invoke child's pwr_object_load_update (triplex_load_update_fxn)
+            temp_status = ((STATUS (*)(OBJECT *))(*child->NR_self_load_update_fxn))(child_obj);
+            if (temp_status == FAILED)
+            {
+                return FAILED;
+            }
+
+            // Push incremental deltas up to this root bus and update last_child_* trackers
+            // so NR_current_update() in postsync removes the exact converged totals.
+            power[0] += child->power[0] - child->last_child_power[0][0];
+            power[1] += child->power[1] - child->last_child_power[0][1];
+            power[2] += child->power[2] - child->last_child_power[0][2];
+
+            shunt[0] += child->shunt[0] - child->last_child_power[1][0];
+            shunt[1] += child->shunt[1] - child->last_child_power[1][1];
+            shunt[2] += child->shunt[2] - child->last_child_power[1][2];
+
+            current[0] += child->current[0] - child->last_child_power[2][0];
+            current[1] += child->current[1] - child->last_child_power[2][1];
+            current[2] += child->current[2] - child->last_child_power[2][2];
+
+            pre_rotated_current[0] += child->pre_rotated_current[0] - child->last_child_power[3][0];
+            pre_rotated_current[1] += child->pre_rotated_current[1] - child->last_child_power[3][1];
+            pre_rotated_current[2] += child->pre_rotated_current[2] - child->last_child_power[3][2];
+
+            if (child->has_phase(PHASE_S))
+            {
+                current12 += child->current12 - child->last_child_current12;
+                child->last_child_current12 = child->current12;
+            }
+
+            child->last_child_power[0][0] = child->power[0];
+            child->last_child_power[0][1] = child->power[1];
+            child->last_child_power[0][2] = child->power[2];
+
+            child->last_child_power[1][0] = child->shunt[0];
+            child->last_child_power[1][1] = child->shunt[1];
+            child->last_child_power[1][2] = child->shunt[2];
+
+            child->last_child_power[2][0] = child->current[0];
+            child->last_child_power[2][1] = child->current[1];
+            child->last_child_power[2][2] = child->current[2];
+
+            child->last_child_power[3][0] = child->pre_rotated_current[0];
+            child->last_child_power[3][1] = child->pre_rotated_current[1];
+            child->last_child_power[3][2] = child->pre_rotated_current[2];
+        }
+    }
+
+    return SUCCESS;
+}
+
+// Exposed NR load-update wrapper for root buses with child triplex_load objects
+EXPORT STATUS node_update_load_values(OBJECT *obj)
+{
+    node *my = object_data<node>(obj);
+    return my->NR_update_load_values();
 }
 /**@}*/
