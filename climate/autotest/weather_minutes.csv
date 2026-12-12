@@ -1,0 +1,6 @@
+$state_name=Test
+$city_name=Minute ramp regression
+temperature,humidity
+1:1:0:0:0,10,0.5
+1:1:0:1:0,20,0.5
+1:1:0:2:0,30,0.5

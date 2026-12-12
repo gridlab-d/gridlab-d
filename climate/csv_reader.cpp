@@ -441,7 +441,17 @@ int csv_reader::read_line(char* line, int linenum) {
 			sample->minute = parsed_minute;
 			sample->second = parsed_second;
 		}
-		else if (sscanf(timestamp_str.c_str(), "%d:%d:%d",				//weather.csv
+		else if (sscanf(timestamp_str.c_str(), "%d:%d:%d:%d:%d", 	//weather_elev.csv
+				&parsed_month, &parsed_day,
+				&parsed_hour, &parsed_minute, &parsed_second) >= 5) {
+			// Preserve all five fields in month:day:hour:minute:second timestamps.
+			sample->month = parsed_month;
+			sample->day = parsed_day;
+			sample->hour = parsed_hour;
+			sample->minute = parsed_minute;
+			sample->second = parsed_second;
+		}
+		else if (sscanf(timestamp_str.c_str(), "%d:%d:%d", 			//weather.csv
 			&parsed_month, &parsed_day, &parsed_hour) == 3) {
 			// Successfully parsed full timestamp without timezone
 			sample->month = parsed_month;
@@ -449,16 +459,6 @@ int csv_reader::read_line(char* line, int linenum) {
 			sample->hour = parsed_hour;
 			sample->minute = 0;
 			sample->second = 0;
-		}
-		else if (sscanf(timestamp_str.c_str(), "%d:%d:%d:%d:%d",		//weather_elev.csv
-			 &parsed_month, &parsed_day,
-			&parsed_hour, &parsed_minute, &parsed_second) >= 5) {
-			// Successfully parsed full timestamp without timezone
-			// sample->month = parsed_month;
-			// sample->day = parsed_day;
-			sample->hour = parsed_hour;
-			sample->minute = parsed_minute;
-			sample->second = parsed_second;
 		}
 		else {
 			// Fallback to timestamp conversion

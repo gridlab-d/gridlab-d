@@ -1,0 +1,25 @@
+module assert;
+module climate;
+
+clock {
+	timezone PST+8PDT;
+	starttime '2001-01-01 00:01:01';
+	stoptime '2001-01-01 00:01:01';
+}
+
+object csv_reader {
+	name CsvReader;
+	filename ../weather_minutes.csv;
+}
+
+object climate {
+	name TestClimate;
+	reader CsvReader;
+	tmyfile ../weather_minutes.csv;
+	interpolate LINEAR;
+	object double_assert {
+		target "temperature";
+		value 20;
+		within 0.1;
+	};
+}
