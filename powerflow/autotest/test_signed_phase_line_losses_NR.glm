@@ -1,0 +1,87 @@
+// A coupled line can have negative real loss on one phase. Keep its sign so
+// total power_losses equals power_in minus power_out.
+clock {
+    timezone UTC0;
+    starttime '2001-01-01 00:00:00';
+    stoptime '2001-01-01 00:02:00';
+}
+
+module tape;
+module assert;
+module powerflow {
+    solver_method NR;
+}
+
+object overhead_line_conductor {
+    name cond;
+    geometric_mean_radius 0.0244;
+    resistance 0.306;
+}
+
+object overhead_line_conductor {
+    name condn;
+    geometric_mean_radius 0.00814;
+    resistance 0.592;
+}
+
+object line_spacing {
+    name esp;
+    distance_AB 2.5;
+    distance_BC 4.5;
+    distance_AC 7.0;
+    distance_AN 5.656854;
+    distance_BN 4.272002;
+    distance_CN 5.0;
+}
+
+object line_configuration {
+    name cfg;
+    conductor_A cond;
+    conductor_B cond;
+    conductor_C cond;
+    conductor_N condn;
+    spacing esp;
+}
+
+object node {
+    name fonte;
+    phases ABCN;
+    bustype SWING;
+    nominal_voltage 7200;
+}
+
+object overhead_line {
+    name linha;
+    phases ABCN;
+    from fonte;
+    to carga;
+    length 5000;
+    configuration cfg;
+    object recorder {
+        file 'signed_phase_losses.csv';
+        interval 60;
+        limit 1;
+        property power_in.real,power_out.real,power_losses.real,power_losses_B.real;
+    };
+    object complex_assert {
+        target power_losses;
+        operation REAL;
+        within 2.0;
+        value 7625.8;
+    };
+    object complex_assert {
+        target power_losses_B;
+        operation REAL;
+        within 2.0;
+        value -159.3;
+    };
+}
+
+object load {
+    name carga;
+    phases ABCN;
+    nominal_voltage 7200;
+    constant_power_A 900000+300000j;
+    constant_power_B 20000;
+    constant_power_C 300000+100000j;
+}

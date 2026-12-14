@@ -5524,11 +5524,11 @@ void link_object::calculate_power_splitphase()
 
     if (SpecialLnk != SPLITPHASE)
     {
+        // Keep signed phase differences: mutual coupling can make a phase's real loss
+        // negative, and summing the signed values preserves the total power balance.
         for (int i = 0; i < 3; i++)
         {
             indiv_power_loss[i] = indiv_power_in[i] - indiv_power_out[i];
-            if (indiv_power_loss[i].Re() < 0)
-                indiv_power_loss[i].Re() = -indiv_power_loss[i].Re();
         }
     }
     else
@@ -5628,12 +5628,10 @@ void link_object::calculate_power()
     // Calculate overall losses
     if ((SpecialLnk != DELTAGWYE) && (SpecialLnk != DELTADELTA))
     {
-        // Figure out losses - fix for reverse flow capabilities
+        // Keep signed phase differences so mutual coupling cannot inflate total losses.
         for (int i = 0; i < 3; i++)
         {
             indiv_power_loss[i] = indiv_power_in[i] - indiv_power_out[i];
-            if (indiv_power_loss[i].Re() < 0)
-                indiv_power_loss[i].Re() = -indiv_power_loss[i].Re();
         }
 
         power_loss =
