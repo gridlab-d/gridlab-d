@@ -569,37 +569,15 @@ void regulator::set_flow_directions(void)
         {
             if (has_phase(phase[i]))
             {
+                // Reverse power flow is determined by real power, regardless of reactive power.
                 double power_out_real = indiv_power_out[i].Re();
-                double power_out_imag = indiv_power_out[i].Im();
-                if (abs(power_out_real) > abs(power_out_imag))
+                if (power_out_real > 1e-6)
                 {
-                    if (power_out_real > 1e-6)
-                    {
-                        flow_direction |= ((uint64)FD_A_NORMAL << shift[i]);
-                    }
-                    else if (power_out_real < -1e-6)
-                    {
-                        flow_direction |= ((uint64)FD_A_REVERSE << shift[i]);
-                    }
-                    else
-                    {
-                        flow_direction |= ((uint64)FD_A_NONE << shift[i]);
-                    }
+                    flow_direction |= ((uint64)FD_A_NORMAL << shift[i]);
                 }
-                else if (abs(power_out_imag) > abs(power_out_real))
+                else if (power_out_real < -1e-6)
                 {
-                    if (power_out_imag > 1e-6)
-                    {
-                        flow_direction |= ((uint64)FD_A_NORMAL << shift[i]);
-                    }
-                    else if (power_out_imag < -1e-6)
-                    {
-                        flow_direction |= ((uint64)FD_A_REVERSE << shift[i]);
-                    }
-                    else
-                    {
-                        flow_direction |= ((uint64)FD_A_NONE << shift[i]);
-                    }
+                    flow_direction |= ((uint64)FD_A_REVERSE << shift[i]);
                 }
                 else
                 {
