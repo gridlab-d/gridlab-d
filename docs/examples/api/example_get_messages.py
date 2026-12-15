@@ -2,7 +2,7 @@
 Created on 03/24/2026
 
 This example shows how to control GridLAB-D™ to advance through simulation 
-time using various API calls. 
+time getting status messages from GridLAB-D™ as simulation time proceeds.
 
 @author: Trevor Hardy
 trevor.hardy@pnnl.gov
