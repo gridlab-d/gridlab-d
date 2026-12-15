@@ -168,3 +168,5 @@ python_bindings/src/gridlabd/__pycache__/__init__.cpython-312.pyc
 # Documentation
 site/
 
+# EnergyPlus output files
+docs/examples/api/example_app_gld_ep/out_5zone_runtime/*
