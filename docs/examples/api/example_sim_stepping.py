@@ -2,7 +2,8 @@
 Created on 03/24/2026
 
 This example shows how to control GridLAB-D™ to advance through simulation 
-time using various API calls. 
+time using various API calls. This example includes an incorrect attempt to
+ step beyond the end of the simulation time and produces an error.
 
 @author: Trevor Hardy
 trevor.hardy@pnnl.gov
@@ -87,7 +88,7 @@ for i in range(num_steps):
     gld.clear_messages()
 
 # Test to see what happens when you try stepping beyond end of simulation
-print("**** Taking one more step beyond end of simulation time ****")
+print("**** Taking one more step beyond end of simulation time; expecting an error ****")
 time_code, sim_time_str = gld.step()
 if time_code != 0:
     raise RuntimeError(f"Simulation step failed at {sim_time_str} with error code {time_code}.")
