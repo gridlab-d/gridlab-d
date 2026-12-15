@@ -17,8 +17,9 @@ trevor.hardy@pnnl.gov
 import tkinter as tk
 from tkinter import ttk, messagebox
 from functools import partial
-import matplotlib.pyplot as plt
+from matplotlib.artist import setp
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
 from matplotlib.animation import FuncAnimation
 import matplotlib.dates as mdates
 import numpy as np
@@ -36,6 +37,9 @@ import sys
 
 # Setting up logging
 logger = logging.getLogger(__name__)
+
+HOUSE_1_SERIES = "House 1 temperature"
+HOUSE_2_SERIES = "House 2 temperature"
 
 
 class GLD:
@@ -71,15 +75,15 @@ class GLD:
         Parses a GridLAB-D™ time string and converts it to a datetime object.
 
         Args:
-            time_str (str): A time string retrieved from GridLAB-D™, formatted as '%Y-%m-%d %H:%M:%S'.
+            time_str (str): An ISO 8601 timestamp or a legacy GridLAB-D™ time string.
 
         Returns:
-            datetime: A Python datetime object.
+            datetime: A Python datetime object, retaining any ISO 8601 UTC offset.
         """
         parts = time_str.rsplit(' ', 1)
         if len(parts) == 2 and parts[1] in ['PST', 'PDT', 'EST', 'EDT', 'CST', 'CDT', 'MST', 'MDT']:
             time_str = parts[0]
-        return datetime.strptime(time_str, '%Y-%m-%d %H:%M:%S')
+        return datetime.fromisoformat(time_str)
     
     def _make_dictionaries(self):
         # Making the checkpoint object produces a segmentation fault
@@ -104,7 +108,7 @@ class SimulationGUI:
     def __init__(self, root):
         self.root = root
         self.root.title("Real-Time Simulation Data Viewer")
-        self.root.geometry("800x600")
+        self.root.geometry("1000x600")
         
         # Data storage
         self.data_queue = queue.Queue()
@@ -179,7 +183,8 @@ class SimulationGUI:
         plot_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=10, pady=5)
         
         # Create matplotlib figure
-        self.fig, self.ax = plt.subplots(figsize=(10, 6))
+        self.fig = Figure(figsize=(10, 6))
+        self.ax = self.fig.subplots()
         self.ax.set_title("Real-Time Simulation Data")
         self.ax.set_xlabel("Time Step")
         self.ax.set_ylabel("Value")
@@ -202,7 +207,7 @@ class SimulationGUI:
         self.ax.xaxis.set_minor_formatter(mdates.DateFormatter('%H:%M'))
         
         # Rotate labels for better readability
-        plt.setp(self.ax.xaxis.get_majorticklabels(), rotation=45, ha='right')
+        setp(self.ax.xaxis.get_majorticklabels(), rotation=45, ha='right')
         
         # Enable automatic date formatting
         self.fig.autofmt_xdate()
@@ -329,12 +334,11 @@ class SimulationGUI:
         except ValueError:
             messagebox.showerror("Error", "Please enter valid numeric values")
 
-    def get_temperature_value(self, temperature:str):
-        # temperature = +70.0005 degF
-        temperature = temperature[:-4]
-        temperature.strip()
+    def get_temperature_value(self, temperature: str | float):
+        if isinstance(temperature, str):
+            temperature = temperature.strip().removesuffix("degF").strip()
         temperature_float = float(temperature)
-        logger.debug(f"house1 air_temperature: {temperature_float}")
+        logger.debug(f"air_temperature: {temperature_float}")
         return temperature_float
     
     def run_simulation(self):
@@ -348,24 +352,22 @@ class SimulationGUI:
             # Step simulation time.
             status, sim_time = gld.step()
             house1_properties = gld.gld.get_object_properties("house1")
-            house1_air_str = house1_properties["air_temperature"]
-            house_1_air_float = self.get_temperature_value(house1_air_str)
+            house_1_air_float = self.get_temperature_value(house1_properties["air_temperature"])
 
             house2_properties = gld.gld.get_object_properties("house2")
-            house2_air_str = house2_properties["air_temperature"]
-            house_2_air_float = self.get_temperature_value(house2_air_str)
+            house_2_air_float = self.get_temperature_value(house2_properties["air_temperature"])
 
             # Put data into queue for the GUI thread
             # Single data plot 
             #self.data_queue.put((sim_time, house_1_air_float))
             house1_data = {
-                "series": "house1",
+                "series": HOUSE_1_SERIES,
                 "time": sim_time,
                 "value": house_1_air_float
             }
 
             house2_data = {
-                "series": "house2",
+                "series": HOUSE_2_SERIES,
                 "time": sim_time,
                 "value": house_2_air_float
             }
@@ -375,9 +377,7 @@ class SimulationGUI:
 
             sim_time_ordinal += 1
             if sim_time_ordinal % 500 == 0:
-                cooling_setpoint_str = house1_properties["air_temperature"]
-                cooling_setpoint_float = self.get_temperature_value(cooling_setpoint_str)
-                gld.gld.set_property("house1", "cooling_setpoint", str(cooling_setpoint_float + 1))
+                gld.gld.set_property("house1", "cooling_setpoint", str(house_1_air_float + 1))
 
             # Simulate some processing time
             time.sleep(0.00)  # Adjust this based on your simulation speed
@@ -437,7 +437,7 @@ class MultiSeriesSimulationGUI(SimulationGUI):
         while not self.data_queue.empty():
             try:
                 data = self.data_queue.get_nowait()
-                logger.debug(f"Data from queue: {}")
+                logger.debug(f"Data from queue: {data}")
                 if isinstance(data, dict) and 'series' in data:
                     # Multi-series data
                     logger.debug(f"***** Got valid data: {data} ******")
@@ -520,8 +520,8 @@ def main():
     
     # For multi-series, add some series
     if isinstance(app, MultiSeriesSimulationGUI):
-        app.add_data_series("House 1 temperature", 'blue')
-        app.add_data_series("House 2 temperature", 'red')
+        app.add_data_series(HOUSE_1_SERIES, 'blue')
+        app.add_data_series(HOUSE_2_SERIES, 'red')
     
     # Handle window closing
     root.protocol("WM_DELETE_WINDOW", app.on_closing)
