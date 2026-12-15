@@ -44,6 +44,7 @@ object node {
 // dominant Q. C has ordinary forward flow.
 object regulator {
     name mixed;
+    tap_B 0;
     phases ABCN;
     from source;
     to mixed_load;
@@ -58,8 +59,8 @@ object load {
     constant_power_C 150000+50000j;
     // Forward control settles near 7380 V. The tolerance also allows the initial tap.
     object complex_assert { target voltage_A; operation MAGNITUDE; value 7400; within 40; };
-    // Reverse control must never settle at the forward-control voltage of 7380 V.
-    object complex_assert { target voltage_B; operation MAGNITUDE; status ASSERT_FALSE; value 7380; within 10; };
+    // Reverse phases start at neutral and must remain near 7200 V.
+    object complex_assert { target voltage_B; operation MAGNITUDE; value 7200; within 20; };
     object complex_assert { target voltage_C; operation MAGNITUDE; value 7400; within 40; };
 }
 
@@ -67,6 +68,8 @@ object load {
 // with forward and reverse real power respectively.
 object regulator {
     name other;
+    tap_A 0;
+    tap_C 0;
     phases ABCN;
     from source;
     to other_load;
@@ -79,7 +82,7 @@ object load {
     constant_power_A -150000+50000j;
     constant_power_B 150000-150000j;
     constant_power_C -150000+150000j;
-    object complex_assert { target voltage_A; operation MAGNITUDE; status ASSERT_FALSE; value 7380; within 10; };
+    object complex_assert { target voltage_A; operation MAGNITUDE; value 7200; within 20; };
     object complex_assert { target voltage_B; operation MAGNITUDE; value 7400; within 40; };
-    object complex_assert { target voltage_C; operation MAGNITUDE; status ASSERT_FALSE; value 7380; within 10; };
+    object complex_assert { target voltage_C; operation MAGNITUDE; value 7200; within 20; };
 }
