@@ -2,8 +2,12 @@
 Created on 03/24/2026
 
 This example shows how to read data out of GridLAB-D™ while the simulation is
-running and writing this to an HDF5 file on disk. The data of interest is the
-indoor air temperature for each house.
+running and writing this to a Parquet or HDF5 file on disk. The data of interest
+is the indoor air temperature for each house. Use --format hdf5 to select HDF5;
+Parquet is the default and requires pyarrow. HDF5 requires h5py.
+
+The Parquet file has one row per simulation step, with simulation_time,
+hvac_units_on_count, is_big_step, and air_temperature/<house name> columns.
 
 To demonstrate the ability to record data in a more nuanced way, the example 
 starts out stepping through time with a 60 second step size, recording data 
@@ -18,19 +22,15 @@ trevor.hardy@pnnl.gov
 """
 
 
+import argparse
 import gridlabd
 from pathlib import Path
 import os
 from datetime import datetime, timedelta, timezone
-import h5py
-import numpy as np
 import re
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import pprint
-
-step_size = 60
-
 
 def get_simulation_times(hdf5_file):
     """Read and parse simulation timestamps from HDF5."""
@@ -49,100 +49,175 @@ def get_simulation_times(hdf5_file):
 
     return sim_times
 
-def plot_air_temperature(hdf5_filename="example_reading_data_output.h5"):
+def read_plot_data(filename):
+    """Read the recorded data in either supported format."""
+    path = Path(filename)
+    if path.suffix.lower() == ".parquet":
+        import pyarrow.parquet as parquet
+
+        data = parquet.read_table(path).to_pydict()
+        times = data["simulation_time"]
+        temperatures = {
+            name.removeprefix("air_temperature/"): values
+            for name, values in data.items() if name.startswith("air_temperature/")
+        }
+        counts = data.get("hvac_units_on_count")
+        big_steps = data.get("is_big_step")
+    elif path.suffix.lower() in (".h5", ".hdf5"):
+        import h5py
+
+        with h5py.File(path, "r") as hdf5_file:
+            times = get_simulation_times(hdf5_file)
+            temperatures = {
+                name: values[:]
+                for name, values in hdf5_file.get("air_temperature", {}).items()
+            }
+            counts = hdf5_file["hvac_units_on_count"][:] if "hvac_units_on_count" in hdf5_file else None
+            big_steps = hdf5_file["is_big_step"][:] if "is_big_step" in hdf5_file else None
+    else:
+        raise ValueError(f"Unsupported data format: {path}")
+    if times is None:
+        raise ValueError(f"No simulation_time data found in {path}")
+    times = [datetime.fromisoformat(t) if isinstance(t, str) else t for t in times]
+    return times, temperatures, counts, big_steps
+
+
+def plot_air_temperature(filename="example_reading_data_output.parquet"):
     """
-    Read air temperature data from HDF5 file and plot it.
+    Read air temperature data from a Parquet or HDF5 file and plot it.
     
     Args:
-        hdf5_filename (str): Path to the HDF5 file containing temperature data
+        filename (str): Path to the file containing temperature data.
     """
-    try:
-        with h5py.File(hdf5_filename, "r") as hdf5_file:
-            if "air_temperature" not in hdf5_file:
-                print(f"No air_temperature group found in {hdf5_filename}")
-                return
+    sim_times, temperatures, _, is_big_step = read_plot_data(filename)
+    if not temperatures:
+        raise ValueError(f"No air temperature data found in {filename}")
 
-            if "simulation_time" not in hdf5_file:
-                print(f"No simulation_time dataset found in {hdf5_filename}")
-                return
-            
-            air_temp_group = hdf5_file["air_temperature"]
-            sim_times = get_simulation_times(hdf5_file)
+    fig, ax = plt.subplots(figsize=(12, 6))
+    for house_name, temps in temperatures.items():
+        min_len = min(len(sim_times), len(temps))
+        ax.plot(sim_times[:min_len], temps[:min_len], label=house_name, alpha=0.7)
 
-            fig, ax = plt.subplots(figsize=(12, 6))
-            
-            for house_name in air_temp_group.keys():
-                temps = air_temp_group[house_name][:]
-                min_len = min(len(sim_times), len(temps))
-                ax.plot(sim_times[:min_len], temps[:min_len], label=house_name, alpha=0.7)
-
-            # Shade big time step intervals red
-            if "is_big_step" in hdf5_file:
-                is_big_step = hdf5_file["is_big_step"][:].astype(bool)
-                min_len_steps = min(len(sim_times), len(is_big_step))
+    if is_big_step is not None:
+        min_len_steps = min(len(sim_times), len(is_big_step))
+        in_span = False
+        span_start = None
+        legend_label = "Big time step (300s)"
+        for i in range(min_len_steps):
+            t_start = sim_times[i - 1] if i > 0 else sim_times[0]
+            if is_big_step[i]:
+                if not in_span:
+                    span_start = t_start
+                    in_span = True
+            elif in_span:
+                ax.axvspan(span_start, t_start, color="red", alpha=0.2, label=legend_label)
+                legend_label = "_nolegend_"
                 in_span = False
-                span_start = None
-                legend_label = "Big time step (300s)"
-                for i in range(min_len_steps):
-                    t_start = sim_times[i - 1] if i > 0 else sim_times[0]
-                    t_end = sim_times[i]
-                    if is_big_step[i]:
-                        if not in_span:
-                            span_start = t_start
-                            in_span = True
-                    else:
-                        if in_span:
-                            ax.axvspan(span_start, t_start, color="red", alpha=0.2, label=legend_label)
-                            legend_label = "_nolegend_"
-                            in_span = False
-                if in_span:
-                    ax.axvspan(span_start, sim_times[min_len_steps - 1], color="red", alpha=0.2, label=legend_label)
+        if in_span:
+            ax.axvspan(span_start, sim_times[min_len_steps - 1], color="red", alpha=0.2, label=legend_label)
 
-            ax.set_xlabel("Simulation Time")
-            ax.set_ylabel("Air Temperature (°F)")
-            ax.set_title("House Air Temperature Over Time")
-            ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d %H:%M"))
-            fig.autofmt_xdate()
-            ax.legend(loc="best")
-            ax.grid(True, alpha=0.3)
-            plt.tight_layout()
-            plt.show()
-    except FileNotFoundError:
-        print(f"HDF5 file '{hdf5_filename}' not found.")
-    except Exception as e:
-        print(f"Error plotting air temperature data: {e}")
+    ax.set_xlabel("Simulation Time")
+    ax.set_ylabel("Air Temperature (°F)")
+    ax.set_title("House Air Temperature Over Time")
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d %H:%M"))
+    fig.autofmt_xdate()
+    ax.legend(loc="best")
+    ax.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.show()
 
 
-def plot_hvac_units_on(hdf5_filename="example_reading_data_output.h5"):
-    """Read HVAC on-count data from HDF5 file and plot it."""
-    try:
-        with h5py.File(hdf5_filename, "r") as hdf5_file:
-            if "hvac_units_on_count" not in hdf5_file:
-                print(f"No hvac_units_on_count dataset found in {hdf5_filename}")
-                return
+def plot_hvac_units_on(filename="example_reading_data_output.parquet"):
+    """Read HVAC on-count data from a Parquet or HDF5 file and plot it."""
+    sim_times, _, on_counts, _ = read_plot_data(filename)
+    if on_counts is None:
+        raise ValueError(f"No hvac_units_on_count data found in {filename}")
+    min_len = min(len(sim_times), len(on_counts))
 
-            sim_times = get_simulation_times(hdf5_file)
-            if sim_times is None:
-                print(f"No simulation_time dataset found in {hdf5_filename}")
-                return
+    plt.figure(figsize=(12, 4))
+    plt.plot(sim_times[:min_len], on_counts[:min_len], color="tab:orange", linewidth=1.8)
+    plt.xlabel("Simulation Time")
+    plt.ylabel("HVAC Units ON")
+    plt.title("Number of HVAC Units ON Over Time")
+    plt.gca().xaxis.set_major_formatter(mdates.DateFormatter("%m-%d %H:%M"))
+    plt.gcf().autofmt_xdate()
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.show()
 
-            on_counts = hdf5_file["hvac_units_on_count"][:]
-            min_len = min(len(sim_times), len(on_counts))
 
-            plt.figure(figsize=(12, 4))
-            plt.plot(sim_times[:min_len], on_counts[:min_len], color="tab:orange", linewidth=1.8)
-            plt.xlabel("Simulation Time")
-            plt.ylabel("HVAC Units ON")
-            plt.title("Number of HVAC Units ON Over Time")
-            plt.gca().xaxis.set_major_formatter(mdates.DateFormatter("%m-%d %H:%M"))
-            plt.gcf().autofmt_xdate()
-            plt.grid(True, alpha=0.3)
-            plt.tight_layout()
-            plt.show()
-    except FileNotFoundError:
-        print(f"HDF5 file '{hdf5_filename}' not found.")
-    except Exception as e:
-        print(f"Error plotting HVAC units on data: {e}")
+class DataRecorder:
+    """Write simulation samples incrementally in the selected format."""
+
+    def __init__(self, filename, data_format, houses):
+        self.data_format = data_format
+        self.houses = tuple(houses)
+        if data_format == "parquet":
+            import pyarrow as pa
+            import pyarrow.parquet as parquet
+
+            self.arrow = pa
+            self.schema = pa.schema([
+                ("simulation_time", pa.string()),
+                ("hvac_units_on_count", pa.int32()),
+                ("is_big_step", pa.bool_()),
+                *[(f"air_temperature/{house}", pa.float32()) for house in self.houses],
+            ])
+            self.writer = parquet.ParquetWriter(filename, self.schema)
+            self.rows = []
+        elif data_format == "hdf5":
+            import h5py
+
+            self.writer = h5py.File(filename, "w")
+            group = self.writer.create_group("air_temperature")
+            self.writer.create_dataset("simulation_time", shape=(0,), maxshape=(None,),
+                                       dtype=h5py.string_dtype(encoding="utf-8"))
+            self.writer.create_dataset("hvac_units_on_count", shape=(0,), maxshape=(None,), dtype="i4")
+            self.writer.create_dataset("is_big_step", shape=(0,), maxshape=(None,), dtype="i1")
+            for house in self.houses:
+                group.create_dataset(house, shape=(0,), maxshape=(None,), dtype="f")
+        else:
+            raise ValueError(f"Unsupported data format: {data_format}")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            if self.data_format == "parquet":
+                self.flush()
+        finally:
+            self.writer.close()
+
+    def flush(self):
+        if self.rows:
+            self.writer.write_table(self.arrow.Table.from_pylist(self.rows, schema=self.schema))
+            self.rows.clear()
+
+    def write(self, sim_time, air_dict, hvac_units_on_count, was_big_step):
+        if set(air_dict) != set(self.houses):
+            raise ValueError("House names changed during data collection")
+        if self.data_format == "parquet":
+            row = {
+                "simulation_time": sim_time,
+                "hvac_units_on_count": hvac_units_on_count,
+                "is_big_step": was_big_step,
+            }
+            row.update({f"air_temperature/{house}": float(air_dict[house]) for house in self.houses})
+            self.rows.append(row)
+            if len(self.rows) >= 256:
+                self.flush()
+        else:
+            values = {
+                "simulation_time": sim_time,
+                "hvac_units_on_count": hvac_units_on_count,
+                "is_big_step": was_big_step,
+            }
+            values.update({f"air_temperature/{house}": air_dict[house] for house in self.houses})
+            for name, value in values.items():
+                dataset = self.writer[name]
+                dataset.resize(dataset.shape[0] + 1, axis=0)
+                dataset[-1] = value
 
 
 def parse_temperature_data(air_dict):
@@ -327,122 +402,73 @@ def check_hvac_off_elapsed(hvac_off_dict, sim_time_obj, threshold_seconds=300):
     return elapsed_flags
 
 
-# Ensure's we're running from the correct directory
-script_path = os.path.abspath(__file__)
-script_dir = os.path.dirname(script_path)
-os.chdir(script_dir)
+def main():
+    parser = argparse.ArgumentParser(description="Collect GridLAB-D simulation data.")
+    parser.add_argument("--format", choices=("parquet", "hdf5"), default="parquet",
+                        help="output format (default: %(default)s)")
+    args = parser.parse_args()
+    filename = f"example_reading_data_output.{'parquet' if args.format == 'parquet' else 'h5'}"
 
-# Initilize GridLAB-D™ and load the model
-gld = gridlabd.GridLabD()
-model_path = Path("house_with_solar_read_data")
-gld.set_working_directory(str(model_path))
-load_code = gld.load("houses.glm")
-if load_code != 0:
-    raise RuntimeError(f"Failed to load model with error code {load_code}.")
+    os.chdir(Path(__file__).resolve().parent)
+    gld = gridlabd.GridLabD()
+    model_path = Path("house_with_solar_read_data")
+    gld.set_working_directory(str(model_path))
+    load_code = gld.load("houses.glm")
+    if load_code != 0:
+        raise RuntimeError(f"Failed to load model with error code {load_code}.")
 
-# Read in current start and stop time
-starttime_dt = datetime.fromisoformat(gld.get_starttime())
-stoptime_dt = datetime.fromisoformat(gld.get_stoptime())
+    starttime_dt = datetime.fromisoformat(gld.get_starttime())
+    stoptime_dt = starttime_dt + timedelta(days=2)
+    gld.set_stoptime(datetime.isoformat(stoptime_dt))
+    stoptime_dt = datetime.fromisoformat(gld.get_stoptime())
+    house_dict = gld.get_objects_by_class(class_name="house")
+    step_size = 60
+    big_step_count = 0
+    small_step_count = 0
 
-# Calculate new simulation duration, set stop time, and confirm changes
-stoptime_dt = starttime_dt + timedelta(days=2)
-stoptime_str = datetime.isoformat(stoptime_dt)
-gld.set_stoptime(stoptime_str)
-stoptime_dt = datetime.fromisoformat(gld.get_stoptime())
+    try:
+        with DataRecorder(filename, args.format, house_dict) as recorder:
+            status, sim_time = gld.get_time()
+            sim_time_dt = datetime.fromisoformat(sim_time)
+            while sim_time_dt < stoptime_dt:
+                was_big_step = (step_size == 300)
+                gld.set_time_step(step_size)
+                error_code, sim_time = gld.step()
+                if error_code != 0:
+                    raise RuntimeError(f"Simulation step failed at {sim_time} with error code {error_code}.")
+                sim_time_dt = datetime.fromisoformat(sim_time)
 
+                messages = gld.get_messages()
+                filtered_messages = [message for message in messages if message.get("type") == "ERROR"]
+                if filtered_messages:
+                    pprint(filtered_messages)
+                gld.clear_messages()
 
-# Getting list of house names
-# house_dict = gld.get_properties_by_class(class_name="house", property_name="name")
-# if not house_dict:
-#     raise RuntimeError("Failed to get house names; Github issue #1723 may not be resolved")
+                air_dict = gld.get_properties_by_class("house", "air_temperature")
+                hvac_load_dict = gld.get_properties_by_class("house", "hvac_load")
+                hvac_off_dict = gld.get_properties_by_class("house", "hvac_last_off")
+                hvac_load_state = get_hvac_load_state(hvac_load_dict, threshold=1)
+                hvac_units_on_count = sum(hvac_load_state.values())
+                hvac_off_dict_parsed = parse_hvac_off_data(hvac_off_dict, hvac_load_dict, starttime_dt, sim_time_dt)
+                hvac_off_elapsed_dict = check_hvac_off_elapsed(hvac_off_dict_parsed, sim_time_dt, threshold_seconds=120)
 
-# TODO: This is a replacement for the above lines and should be deleted
-# once Github issue #1723 is resolved and the above code can be used to get house names
-house_dict = gld.get_objects_by_class(class_name="house")
+                if all(hvac_off_elapsed_dict.values()):
+                    step_size = 300
+                    big_step_count += 1
+                else:
+                    step_size = 60
+                    small_step_count += 1
 
+                recorder.write(sim_time, air_dict, hvac_units_on_count, was_big_step)
+    finally:
+        gld.stop()
+        gld.exit_gld()
 
-
-# Open HDF5 file for writing
-hdf5_file = h5py.File("example_reading_data_output.h5", "w")
-time_dtype = h5py.string_dtype(encoding="utf-8")
-
-big_step_count = 0
-small_step_count = 0
-
-# Run the model and collect data at each time step, adjusting step size when
-# HVAC systems are not running
-status, sim_time = gld.get_time()
-sim_time_dt = datetime.fromisoformat(sim_time)
-while sim_time_dt < stoptime_dt:
-    # Record whether this step is a big step before advancing
-    was_big_step = (step_size == 300)
-    # Set step size and advance one step
-    gld.set_time_step(step_size)
-    error_code, sim_time = gld.step()
-    if error_code != 0:
-        raise RuntimeError(f"Simulation step failed at {sim_time} with error code {error_code}.")
-    sim_time_dt = datetime.fromisoformat(sim_time)
-
-    # Check for errors
-    messages = gld.get_messages()
-    filtered_messages = [
-        message for message in messages
-        if message.get("type") in {"ERROR"}
-    ]
-  # Only print if there are error messages to print
-    if filtered_messages:
-        pprint(filtered_messages)
-    gld.clear_messages()
+    print(f"big_step_count: {big_step_count}")
+    print(f"small_step_count: {small_step_count}")
+    plot_air_temperature(filename)
+    # plot_hvac_units_on(filename)
 
 
-    # Collect data for all houses at current time step
-    air_dict = gld.get_properties_by_class("house", "air_temperature") 
-    hvac_load_dict = gld.get_properties_by_class("house", "hvac_load")
-    hvac_off_dict = gld.get_properties_by_class("house", "hvac_last_off") 
-    hvac_load_state = get_hvac_load_state(hvac_load_dict, threshold=1)
-    hvac_units_on_count = sum(hvac_load_state.values())
-    hvac_off_dict_parsed = parse_hvac_off_data(hvac_off_dict, hvac_load_dict, starttime_dt, sim_time_dt)
-    hvac_off_elapsed_dict = check_hvac_off_elapsed(hvac_off_dict_parsed, sim_time_dt, threshold_seconds=120)
-
-    # Adjust step size based on HVAC off elapsed times 
-    if all(hvac_off_elapsed_dict.values()):
-        step_size = 300
-        big_step_count += 1
-    else:
-        step_size = 60
-        small_step_count += 1
-    
-    # Write air temperature and HVAC last off time to HDF5
-    # Initialize HDF5 datasets on first iteration
-    if 'air_temperature' not in hdf5_file:
-        air_temp_group = hdf5_file.create_group("air_temperature")
-        hdf5_file.create_dataset("simulation_time", data=[sim_time], maxshape=(None,), dtype=time_dtype)
-        hdf5_file.create_dataset("hvac_units_on_count", data=[hvac_units_on_count], maxshape=(None,), dtype="i4")
-        hdf5_file.create_dataset("is_big_step", data=[was_big_step], maxshape=(None,), dtype="i1")
-        for house in air_dict.keys():
-            air_temp_group.create_dataset(house, data=[air_dict[house]], maxshape=(None,), dtype='f')
-    else:
-        # Append data to existing datasets
-        air_temp_group = hdf5_file["air_temperature"]
-        simulation_time_ds = hdf5_file["simulation_time"]
-        hvac_units_on_count_ds = hdf5_file["hvac_units_on_count"]
-        simulation_time_ds.resize(simulation_time_ds.shape[0] + 1, axis=0)
-        simulation_time_ds[-1] = sim_time
-        hvac_units_on_count_ds.resize(hvac_units_on_count_ds.shape[0] + 1, axis=0)
-        hvac_units_on_count_ds[-1] = hvac_units_on_count
-        is_big_step_ds = hdf5_file["is_big_step"]
-        is_big_step_ds.resize(is_big_step_ds.shape[0] + 1, axis=0)
-        is_big_step_ds[-1] = was_big_step
-        for house in air_dict.keys():
-            air_temp_group[house].resize(air_temp_group[house].shape[0] + 1, axis=0)
-            air_temp_group[house][-1] = air_dict[house]
-
-    dummy = 0
-print(f"big_step_count: {big_step_count}")
-print(f"small_step_count: {small_step_count}")
-gld.stop()
-gld.exit_gld()
-
-# Plot the air temperature data from the HDF5 file
-plot_air_temperature("example_reading_data_output.h5")
-#plot_hvac_units_on("example_reading_data_output.h5")
+if __name__ == "__main__":
+    main()
