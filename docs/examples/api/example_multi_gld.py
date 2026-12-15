@@ -79,9 +79,9 @@ print(f"*******  GLD2 time: {time} **********")
 status, time = gld3.get_time()
 print(f"*******  GLD3 time: {time} **********")
 
-gld1.save_checkpoint(model1_path, "model1_checkpoint1")
-gld2.save_checkpoint(model2_path, "model2_checkpoint1")
-gld3.save_checkpoint(model3_path, "model3_checkpoint1")
+gld1.save_checkpoint(str((model1_path / "model1_checkpoint1.json").resolve()))
+gld2.save_checkpoint(str((model2_path / "model2_checkpoint1.json").resolve()))
+gld3.save_checkpoint(str((model3_path / "model3_checkpoint1.json").resolve()))
 
 gld1.step()
 gld2.step()
