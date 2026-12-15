@@ -1,0 +1,88 @@
+// Reverse-flow control must follow real power even when reactive power dominates.
+// The voltage band causes a forward-flow tap change while reverse flow locks to neutral.
+#ifndef SOLVER
+#define SOLVER=NR
+#endif
+clock {
+    timezone UTC;
+    starttime '2000-01-01 00:00:00';
+    stoptime '2000-01-01 00:05:00';
+}
+module powerflow {
+    solver_method ${SOLVER};
+};
+module assert;
+
+object regulator_configuration {
+    name config;
+    connect_type WYE_WYE;
+    raise_taps 16;
+    lower_taps 16;
+    regulation 0.1;
+    Control OUTPUT_VOLTAGE;
+    control_level INDIVIDUAL;
+    reverse_flow_control LOCK_NEUTRAL;
+    band_center 7380;
+    band_width 10;
+    tap_pos_A 5;
+    tap_pos_B 5;
+    tap_pos_C 5;
+    time_delay 1;
+}
+
+object node {
+    name source;
+    phases ABCN;
+    bustype SWING;
+    nominal_voltage 7200;
+    voltage_A 7200+0j;
+    voltage_B -3600-6235.383j;
+    voltage_C -3600+6235.383j;
+}
+
+// A has forward P and negative dominant Q. B has reverse P and positive
+// dominant Q. C has ordinary forward flow.
+object regulator {
+    name mixed;
+    tap_B 0;
+    phases ABCN;
+    from source;
+    to mixed_load;
+    configuration config;
+}
+object load {
+    name mixed_load;
+    phases ABCN;
+    nominal_voltage 7200;
+    constant_power_A 50000-150000j;
+    constant_power_B -150000+300000j;
+    constant_power_C 150000+50000j;
+    // Forward control settles near 7380 V. The tolerance also allows the initial tap.
+    object complex_assert { target voltage_A; operation MAGNITUDE; value 7400; within 40; };
+    // Reverse phases start at neutral and must remain near 7200 V.
+    object complex_assert { target voltage_B; operation MAGNITUDE; value 7200; within 20; };
+    object complex_assert { target voltage_C; operation MAGNITUDE; value 7400; within 40; };
+}
+
+// A has ordinary reverse flow. B and C have equal real and reactive magnitudes,
+// with forward and reverse real power respectively.
+object regulator {
+    name other;
+    tap_A 0;
+    tap_C 0;
+    phases ABCN;
+    from source;
+    to other_load;
+    configuration config;
+}
+object load {
+    name other_load;
+    phases ABCN;
+    nominal_voltage 7200;
+    constant_power_A -150000+50000j;
+    constant_power_B 150000-150000j;
+    constant_power_C -150000+150000j;
+    object complex_assert { target voltage_A; operation MAGNITUDE; value 7200; within 20; };
+    object complex_assert { target voltage_B; operation MAGNITUDE; value 7400; within 40; };
+    object complex_assert { target voltage_C; operation MAGNITUDE; value 7200; within 20; };
+}
