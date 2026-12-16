@@ -155,6 +155,7 @@ __pycache__/
 python_bindings/env
 test/
 env
+.venv*
 
 # IDE-related
 .vs/
@@ -170,3 +171,6 @@ site/
 
 # EnergyPlus output files
 docs/examples/api/example_app_gld_ep/out_5zone_runtime/*
+
+# Generated Files
+out/

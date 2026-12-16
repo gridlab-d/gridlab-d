@@ -55,7 +55,8 @@ public:
   int64 passes = 0, tsteps = 0;
 
   // Explicitly set the GridLAB-D installation root (directory or executable)
-  static void set_install_root(const std::string &install_root);
+  // Use const char* to avoid std::string ABI/marshaling issues in Python bindings
+  static void set_install_root(const char *install_root);
 
   // Retrieve the resolved installation root directory
   static std::string get_install_root();
@@ -139,6 +140,15 @@ public:
   // Set the time step for the simulation
   GLDErrorCode set_time_step(double time_step);
 
+  // Maintain transient (deltamode) operation by toggling global force flag
+  GLDErrorCode maintain_transient(bool enable);
+
+  // Trigger transient (deltamode) operation on the next step opportunity
+  GLDErrorCode trigger_transient();
+
+  // Force exit transient mode back to QSTS (not recommended)
+  GLDErrorCode exit_transient();
+
   // Step the simulation to a specific timestamp
   // Step the simulation to a specific timestamp
   GLDErrorCode step_to(const std::string &target_time_str,
@@ -165,15 +175,36 @@ public:
                             const std::string &property_name,
                             std::string &value);
 
+  /** Get property metadata (type, units, description)
+   * @param object_name The name of the object  
+   * @param property_name The name of the property
+   * @param prop_type Output: property type enum value
+   * @param unit_str Output: unit string (empty if no unit)
+   * @param description Output: property description
+   * @return Error code indicating success or failure
+   */
+  GLDErrorCode get_property_info(const std::string &object_name,
+                                 const std::string &property_name,
+                                 int &prop_type,
+                                 std::string &unit_str,
+                                 std::string &description,
+                                 int &access);
+
   /** Set a property value on an object
    * @param object_name The name of the object
    * @param property_name The name of the property
    * @param value The value to set (as string)
+    * @param was_normalized Optional output flag indicating whether the value was
+    * adjusted to satisfy model constraints
+    * @param applied_value Optional output string containing the value actually
+    * written
    * @return Error code indicating success or failure
    */
   GLDErrorCode set_property(const std::string &object_name,
                             const std::string &property_name,
-                            const std::string &value);
+                     const std::string &value,
+                     bool *was_normalized = nullptr,
+                     std::string *applied_value = nullptr);
 
   /** Set a property value on all objects of a specific class
    * @param class_name The name of the class
@@ -260,6 +291,7 @@ private:
   std::string glm_file_path; // Path to the GLM file
   int selected_timestep; // User-selected timestep in seconds (0 = use default
                          // event-driven behavior)
+  double selected_timestep_delta; // User-selected fractional timestep in seconds
 };
 
 #endif // gldapi.hpp
