@@ -1,8 +1,13 @@
-# Base Python API
+# Python API Reference
 
-These functions are the base-level Python API calls implemented in GridLAB-D™. We expect most users will use the Python class for interacting with GridLAB-D™; that class is effectively a wrapper on many of these APIs. That said, these APIs are publicly exposed and available to all users.
+The public methods below are generated from the checked-out
+`python_bindings/src/gridlabd/_isolated.py`. The package exposes
+`IsolatedGridLabD` as `gridlabd.GridLabD`; each instance runs in its own
+worker process. Installed package versions may provide a different API.
 
-
-```
-gridlabd._isolated
-```
+::: gridlabd._isolated.IsolatedGridLabD
+    options:
+      show_root_heading: true
+      show_root_full_path: false
+      members_order: source
+      filters: ["!^_"]

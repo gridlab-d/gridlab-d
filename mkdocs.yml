@@ -30,6 +30,7 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
+          paths: [python_bindings/src]
           options:
             docstring_style: sphinx
             show_source: false
@@ -332,4 +333,4 @@ nav:
       - Python API:
         - 10.0 - User-Facing Class: docs/6.0 - References/Unimplemented/Python API/10.0 - User-Facing Class.md
       - Transmission: docs/6.0 - References/Unimplemented/Transmission.md
-    - Base Python API: docs/6.0 - References/python_api.md
+    - Python API Reference: docs/6.0 - References/python_api.md

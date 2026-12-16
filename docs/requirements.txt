@@ -10,5 +10,4 @@ mkdocs-get-deps
 mkdocs-mermaid2-plugin
 mkdocstrings
 mkdocstrings-python
-mkdocstrings-python-legacy
 mkdoxy

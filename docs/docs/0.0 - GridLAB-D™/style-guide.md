@@ -309,6 +309,10 @@ Build locally to see how your changes look on readthedocs before you commit.
 
         mkdocs serve
 
+  If an existing Pixi environment previously included `mkdocstrings-python-legacy`,
+  run `pixi install` followed by `pixi reinstall mkdocstrings-python` to restore
+  the Python handler's shared files.
+
   Sample output:
 
         WARNING -  mkdocs_autorefs: docs\7.0 References\Specs\Spec_Subsecond.md: Could not find cross-reference target 'CONSTANTP'
