@@ -8,7 +8,7 @@ plots selected object properties over time.
 Usage:
 		1. Run this script with the GridLAB-D™ Python environment active.
 		2. Click Browse and select a GLM model file.
-		3. Set start time, stop time, and step size.
+		3. Review or change the model's start and stop times, and set the step size.
 		4. Add one or more plots in the Plots panel.
 		5. Add one or more monitored parameters in Monitored Parameters:
 			 - select an object,
@@ -556,7 +556,7 @@ class SimulationMonitorApp:
 			# Use pythonic signature to load a single file.
 			self.gld.load_glm(str(model_path))
 			self._refresh_model_metadata()
-			self._apply_time_bounds()
+			self._load_time_bounds()
 			self.model_loaded = True
 			self.apply_configuration()
 			self.status_var.set(
@@ -566,6 +566,29 @@ class SimulationMonitorApp:
 			self.model_loaded = False
 			self.gld = None
 			messagebox.showerror("Load failed", f"Failed to load model:\n{exc}")
+
+	def _load_time_bounds(self) -> None:
+		"""Populate the time controls from the loaded model."""
+		start_time = self.gld.get_starttime()
+		stop_time = self.gld.get_stoptime()
+		if start_time is None:
+			raise RuntimeError("The model did not return a start time.")
+		if stop_time is None:
+			raise RuntimeError("The model did not return a stop time.")
+
+		start_dt = _parse_iso(start_time)
+		stop_dt = _parse_iso(stop_time)
+		for value, picker, hour, minute, second in (
+			(start_dt, self.start_date_picker, self.start_hour_var, self.start_minute_var, self.start_second_var),
+			(stop_dt, self.stop_date_picker, self.stop_hour_var, self.stop_minute_var, self.stop_second_var),
+		):
+			picker.set_date(value)
+			hour.set(value.strftime("%H"))
+			minute.set(value.strftime("%M"))
+			second.set(value.strftime("%S"))
+
+		self.config_start_time = start_dt
+		self.config_stop_time = stop_dt
 
 	def _refresh_model_metadata(self) -> None:
 		"""Refresh object and property lookup caches from GridLAB-D™ APIs.
