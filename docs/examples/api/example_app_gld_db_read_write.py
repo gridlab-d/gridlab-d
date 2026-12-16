@@ -35,16 +35,16 @@ import numpy as np
 import re
 import matplotlib.pyplot as plt
 
-db_user = "gld_user"
-db_password = "gld_user"
-db_name = "gld_db"
-db_host = "0.250.250.254"
+db_user = "gld"
+db_password = "gld"
+db_name = "glddb"
+db_host = "192.168.64.3"
 house_list = ["house1", "house3", "house5", "house7", "house9"]
 step_size = 900
 
-def test_postgres_connection(db_host, db_name, db_user, db_password): 
+def test_postgres_connection(db_host, db_name, db_user, db_password):
     """
-    Test the connection to the Postgres database using the provided credentials.
+    Connect to the Postgres database, creating it if it does not exist.
     
     Parameters:
     db_host (str): The hostname or IP address of the Postgres server.
@@ -55,21 +55,43 @@ def test_postgres_connection(db_host, db_name, db_user, db_password):
     Returns:
     connection: A connection object to the Postgres database.
     """
+    options = {
+        "user": db_user,
+        "host": db_host,
+        "port": 5432,
+        "password": db_password,
+        "connect_timeout": 5,
+    }
     try:
-        # Replace placeholders with actual values
-        connection = psycopg.connect(
-            dbname=db_name,
-            user=db_user,
-            host=db_host,
-            port=5432,
-            password=db_password,
-            connect_timeout=5
-        )
-        print("Connected to Postgres")
-        return connection
-    except psycopg.OperationalError as e:
-        print(f"Error: Unable to connect to the database. Details: {e}")
-        exit(1)
+        connection = psycopg.connect(dbname=db_name, **options)
+    except psycopg.OperationalError as connection_error:
+        try:
+            with psycopg.connect(dbname="postgres", autocommit=True, **options) as admin:
+                exists = admin.execute(
+                    "SELECT 1 FROM pg_database WHERE datname = %s", (db_name,)
+                ).fetchone()
+                if exists:
+                    raise RuntimeError(
+                        f"Unable to connect to existing database {db_name!r}: {connection_error}"
+                    ) from connection_error
+                try:
+                    admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(db_name)))
+                    print(f"Created Postgres database {db_name!r}")
+                except psycopg.errors.DuplicateDatabase:
+                    # Another client created it after the existence check.
+                    pass
+        except psycopg.Error as admin_error:
+            raise RuntimeError(
+                f"Unable to connect to database {db_name!r}: {connection_error}\n"
+                f"Unable to check or create it using the 'postgres' database: {admin_error}"
+            ) from admin_error
+        try:
+            connection = psycopg.connect(dbname=db_name, **options)
+        except psycopg.Error as error:
+            raise RuntimeError(f"Unable to connect to database {db_name!r}: {error}") from error
+
+    print("Connected to Postgres")
+    return connection
 
 
 def change_start_stop_time(gld):
@@ -115,7 +137,7 @@ def make_setpoint_schedule(house_list, start_time):
     setpoint_times = [start_time + timedelta(hours=6),
                       start_time + timedelta(hours=12),
                       start_time + timedelta(hours=18)]
-    setpoint_temps = [65.0, 60.0, 55.0]
+    setpoint_temps = [65.0, 85.0, 80.0]
     for house in house_list:
         setpoint_dict[house] = []
         for idx, time in enumerate(setpoint_times) :
