@@ -100,7 +100,7 @@ Adding implicit enduses to your model is as simple as:
 
 Add or remove items from the list as necessary. To learn more about how an *enduse* is configured, read further.
 
-Objects that need to use the _enduse_ structure can either inherit the needed properties from an object that already includes one, e.g. _residential_enduse_ , or include one of their own. 
+Objects that need to use the _enduse_ structure can either inherit the needed properties from an object that already includes one, e.g., _residential_enduse_ , or include one of their own. 
 
 When the _enduse_ structure is inherited, it is strongly recommend that it's name be set during object creation. Usually the name given to the end use is the same of the class implementing the end use. The name can be assigned during _create_ by using the command 
     

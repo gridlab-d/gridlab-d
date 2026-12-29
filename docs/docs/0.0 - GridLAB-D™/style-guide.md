@@ -67,7 +67,7 @@ Table: Table example { #tbl:table-ex }
     - Figure labels are below the image.
     - Table captions appear above the table.
     - Table and figure numbering is incremented automatically.
-    - Referencing the figures and tables within the same document is done using the defined anchor, e.g. ```[](#fig:external-url-ex)``` for [](#fig:external-url-ex) or ```[](#tbl:table-ex)``` for [](#tbl:table-ex). (This is achieved by using ```mkdocs-caption``` plugin and the ```attr_list``` option for the ```markdown_extensions``` in ```mkdocs.yml``` file.)
+    - Referencing the figures and tables within the same document is done using the defined anchor, e.g., ```[](#fig:external-url-ex)``` for [](#fig:external-url-ex) or ```[](#tbl:table-ex)``` for [](#tbl:table-ex). (This is achieved by using ```mkdocs-caption``` plugin and the ```attr_list``` option for the ```markdown_extensions``` in ```mkdocs.yml``` file.)
 
 ### Local Page References
 
@@ -146,7 +146,7 @@ The American Chemistry Society published a thorough Inclusivity Style Guide. If 
 
 ### PNNL Style Requirements
 
-The PNNL Style Guide is available [here](https://confluence.pnnl.gov/confluence/pages/viewpage.action?spaceKey=COMMSTEAM\&title=PNNL+Style+Guide). For our use case, little of this will be relevant. However there are a few things that may come up:
+The PNNL Style Guide is available [here](https://confluence.pnnl.gov/confluence/pages/viewpage.action?spaceKey=COMMSTEAM&title=PNNL+Style+Guide). For our use case, little of this will be relevant. However there are a few things that may come up:
 
 * **Resilience**, not resiliency.
 * **Affect** or **Effect** in place of *impact*.
@@ -305,9 +305,10 @@ Things to keep in mind when updating the nav: list
 ### Local Build
 
 Build locally to see how your changes look on readthedocs before you commit.
-  * From the terminal: 
 
-        mkdocs serve
+From the terminal: 
+
+    mkdocs serve
 
   If an existing Pixi environment previously included `mkdocstrings-python-legacy`,
   run `pixi install` followed by `pixi reinstall mkdocstrings-python` to restore

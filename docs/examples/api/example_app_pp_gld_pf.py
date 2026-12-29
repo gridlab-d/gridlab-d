@@ -12,7 +12,7 @@ so no need to do anything fancy there, just rerun the powerflow with the
 updated load from GridLAB-D™ at each microstep. Users can set the number of 
 microsteps to take at each main time step with the `microstep_max` parameter.
 Minimum value of `microstep_max` is 1, which means the simulation will just 
-step forward in increments of the main time step size (i.e. no microstepping).
+step forward in increments of the main time step size (i.e., no microstepping).
 
 Also included are two plotting methods, one using matplotlib and one using 
 plotly. Pick the one you want by setting the "plotting_tool" parameter to 

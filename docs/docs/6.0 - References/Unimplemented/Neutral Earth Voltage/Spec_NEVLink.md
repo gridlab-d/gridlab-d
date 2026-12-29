@@ -253,7 +253,7 @@ These matrices can be stored in array form.
 
 With the series and shunt primitive admittance matrices for the line constructed, they can be used to manipulate the larger system nodal admittance matrix. The series primitive admittance matrix is subtracted from the two off-diagonal blocks of the nodal admittance matrix corresponding to the connected buses. The series primitive admittance matrix is then added to the two diagonal blocks for the connected buses. The shunt primitive admittance matrix is divided by 2 and added to the two diagonal blocks of the nodal admittance matrix corresponding to the connected buses. 
 
-Ordinarily, the primitive matrices for overhead lines need only be calculated and added to the nodal matrix once at the beginning of a simulation (e.g. during the 'init' phase of the powerflow). If a change is to be modeled on the line mid-simulation, the old primitive values can be subtracted (or added in the case of the off-diagonals) to the nodal admittance matrix. Then the matrices can be recalculated and inserted into the nodal admittance matrix. Assuming the core Newton-Raphson powerflow iterations are executed in a 'sync' pass, these matrix updates could be executed during a 'presync' pass. In this flexible implementation, special attention will be necessary for correctly inserting a primitive admittance matrix in the larger nodal matrix since a line may contain conductors connecting different subsets of terminals present at each node. Essentially, when an aforementioned 'block' is to have a primitive added to/subtracted from it, only the subset of rows/columns corresponding to the phases present in the line should be used. 
+Ordinarily, the primitive matrices for overhead lines need only be calculated and added to the nodal matrix once at the beginning of a simulation (e.g., during the 'init' phase of the powerflow). If a change is to be modeled on the line mid-simulation, the old primitive values can be subtracted (or added in the case of the off-diagonals) to the nodal admittance matrix. Then the matrices can be recalculated and inserted into the nodal admittance matrix. Assuming the core Newton-Raphson powerflow iterations are executed in a 'sync' pass, these matrix updates could be executed during a 'presync' pass. In this flexible implementation, special attention will be necessary for correctly inserting a primitive admittance matrix in the larger nodal matrix since a line may contain conductors connecting different subsets of terminals present at each node. Essentially, when an aforementioned 'block' is to have a primitive added to/subtracted from it, only the subset of rows/columns corresponding to the phases present in the line should be used. 
 
 ## Underground Lines
 
@@ -591,7 +591,7 @@ I_{1-2_{ng}}
 $$
 
 
-The hat notation, taken from Kersting, indicates that the return path, i.e. the ground impedance, has been folded into the other impedances. According to Carson's equations, the elements of the primitive impedance matrix can be calculated by: 
+The hat notation, taken from Kersting, indicates that the return path, i.e., the ground impedance, has been folded into the other impedances. According to Carson's equations, the elements of the primitive impedance matrix can be calculated by: 
 
 $$\displaystyle{}\hat z_{1-2_{ii}}=r_i+4\omega P_{ii}G + j\left(X_i + 2\omega G\ln{\frac{S_{ii}}{RD_i}} + 4\omega Q_{ii}G\right)\Omega /mi$$
 

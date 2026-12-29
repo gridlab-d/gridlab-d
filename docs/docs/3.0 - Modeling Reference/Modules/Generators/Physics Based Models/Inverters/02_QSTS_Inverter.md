@@ -171,10 +171,10 @@ Table: Key Parameters and Variables of the GridLAB-D™ Inverter Object { #tbl:i
 |`V4`|pu|double|FOUR QUADRANT MODEL: voltage point 4 in volt/var curve. Used in VOLT_VAR control mode.|
 |`Q4`|pu|double|FOUR QUADRANT MODEL: VAR point 4 in volt/var curve. Used in VOLT_VAR control mode.|
 |`volt_var_control_lockout`|s|double|FOUR QUADRANT QUADRANT MODEL: the lockout time between volt/var actions.|
-|`VW_V1`|pu|double|FOUR QUADRANT MODEL: Voltage at which power limiting begins (e.g. 1.0583). Used in VOLT_WATT control mode.|
-|`VW_V2`|pu|double|FOUR QUADRANT MODEL: Voltage at which power limiting ends. (e.g. 1.1000). Used in VOLT_WATT control mode.|
-|`VW_P1`|pu|double|FOUR QUADRANT MODEL: Power limit at VW_P1 (e.g. 1). Used in VOLT_WATT control mode.|
-|`VW_P2`|pu|double|FOUR QUADRANT MODEL: Power limit at VW_P2 (e.g. 0). Used in VOLT_WATT control mode.|
+|`VW_V1`|pu|double|FOUR QUADRANT MODEL: Voltage at which power limiting begins (e.g., 1.0583). Used in VOLT_WATT control mode.|
+|`VW_V2`|pu|double|FOUR QUADRANT MODEL: Voltage at which power limiting ends. (e.g., 1.1000). Used in VOLT_WATT control mode.|
+|`VW_P1`|pu|double|FOUR QUADRANT MODEL: Power limit at VW_P1 (e.g., 1). Used in VOLT_WATT control mode.|
+|`VW_P2`|pu|double|FOUR QUADRANT MODEL: Power limit at VW_P2 (e.g., 0). Used in VOLT_WATT control mode.|
 |`volt_var_sched`||char1024||
 |`freq_pwr_sched`||char1024||
 |`max_var_slew_rate`|VAr/s|double||

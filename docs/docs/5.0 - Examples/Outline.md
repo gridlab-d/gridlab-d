@@ -137,7 +137,7 @@ There is a lot of existing documentation on how the market module is used (trans
  - One-way markets (passive controller) - Non-bidding but price-responsive devices
  - Two-way markets - Devices bid into a retail market that clears
  
- ### Reliability Module
+### Reliability Module
 
 *Coming soon*
 

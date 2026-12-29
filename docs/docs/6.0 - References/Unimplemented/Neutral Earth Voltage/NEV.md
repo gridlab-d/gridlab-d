@@ -19,7 +19,7 @@ This work will incorporate the ability to model neutral-earth voltages and other
 
 ## Protection Devices
 
-Protection devices, i.e. circuit breakers, reclosers, sectionalizers, fuses, and switches, are used to protect the system from dangerously high currents flowing through the system. They are used to break the connection typically on the 3 phases of a distribution line. So while these devices look like a link for load carrying phases of the system they don't necessarily break a neutral line. Some devices do require a ground connection for the electronics contained within however this is a single contact not a link type connect where there is a ground at one end of the device and an ground at the other end of the device. When these devices are closed the impedance across them is very negligible so any cross coupling between phases can be ignored. When these devices are open they are open circuits for the phases they are connected to. 
+Protection devices, i.e., circuit breakers, reclosers, sectionalizers, fuses, and switches, are used to protect the system from dangerously high currents flowing through the system. They are used to break the connection typically on the 3 phases of a distribution line. So while these devices look like a link for load carrying phases of the system they don't necessarily break a neutral line. Some devices do require a ground connection for the electronics contained within however this is a single contact not a link type connect where there is a ground at one end of the device and an ground at the other end of the device. When these devices are closed the impedance across them is very negligible so any cross coupling between phases can be ignored. When these devices are open they are open circuits for the phases they are connected to. 
 
 # NEV Loads
 
@@ -185,7 +185,7 @@ I_{1-2_{ng}}
 \end{bmatrix}
 $$
 
-The hat notation, taken from Kersting, indicates that the return path, i.e. the ground impedance, has been folded into the other impedances. According to Carson's equations, the elements of the primitive impedance matrix can be calculated by: 
+The hat notation, taken from Kersting, indicates that the return path, i.e., the ground impedance, has been folded into the other impedances. According to Carson's equations, the elements of the primitive impedance matrix can be calculated by: 
 
 $$ \displaystyle{}\hat z_{1-2_{ii}}=r_i+4\omega P_{ii}G + j\left(X_i + 2\omega G\ln{\frac{S_{ii}}{RD_i}} + 4\omega Q_{ii}G\right)\Omega /mi$$
 
@@ -380,7 +380,7 @@ $$\mathbf{N} =
 0 & 0 & 0 & 0 & 0 & -\frac{1}{4160}
 \end{bmatrix}$$
 
-Note that line-to-line voltage ratings have been converted to line-to-ground values. Finally, the $\mathbf{A}$ matrix is constructed to represent the transformer terminal connections (e.g. wye/delta configuration). At this point the neutral conductor/terminal can be included. Here, again the currents are defined as entering the transformer: 
+Note that line-to-line voltage ratings have been converted to line-to-ground values. Finally, the $\mathbf{A}$ matrix is constructed to represent the transformer terminal connections (e.g., wye/delta configuration). At this point the neutral conductor/terminal can be included. Here, again the currents are defined as entering the transformer: 
 
 $$\begin{bmatrix}
 I_{H_a} \\
@@ -802,7 +802,7 @@ I_{1-2_{eg}} \\
 I_{1-2_{ng}}
 \end{bmatrix}$$
 
-The hat notation, taken from Kersting, indicates that the return path, i.e. the ground impedance, has been folded into the other impedances. According to Carson's equations, the elements of the primitive impedance matrix can be calculated by: 
+The hat notation, taken from Kersting, indicates that the return path, i.e., the ground impedance, has been folded into the other impedances. According to Carson's equations, the elements of the primitive impedance matrix can be calculated by: 
 
 $$\hat{z}_{1-2_{ii}} = r_i + 4\omega P_{ii}G + j\left(X_i + 2\omega G \ln{\frac{S_{ii}}{RD_i}} + 4\omega Q_{ii}G\right) \, \Omega / \text{mi}$$
 

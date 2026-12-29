@@ -105,7 +105,7 @@ Vermiculite | 0.058
   
 # Inputs
 
-There are several inputs for thermal energy storage, however, none of these variables need to be user defined as everything either has a default value or is set by the designed cooling capacity in house. The default values are set for more ideal conditions (i.e. no thermal loss). If many thermal storage units are to be used, it is recommended to use skewed schedules to offset the recharge and discharge loading on the system. 
+There are several inputs for thermal energy storage, however, none of these variables need to be user defined as everything either has a default value or is set by the designed cooling capacity in house. The default values are set for more ideal conditions (i.e., no thermal loss). If many thermal storage units are to be used, it is recommended to use skewed schedules to offset the recharge and discharge loading on the system. 
 
 ## User Defined Inputs
 
@@ -123,7 +123,7 @@ Property Name | Type | Unit | Description
 **recharge_schedule_type** | enum | NA | Specifies the use of either the "INTERNAL" or "EXTERNAL" schedule for the recharge (INTERNAL = default, EXTERNAL = user defined)   
 **recharge_time** | double | NA | The time schedule indicating the hours of operation for the recharge cycle (0 = OFF, 1 = ON). The recharge and discharge cycles can not overlap. The model will default to a recharge cycle in the event that both are set to be on.   
 **discharge_time** | double | NA | The time schedule indicating the hours of operation for the discharge cycle (0 = OFF, 1 = ON). The recharge and discharge cycles can not overlap. The model will default to a recharge cycle in the event that both are set to be on.   
-**discharge_rate** | double | Btu/hr | The rated capacity of the unit as it would relate to a normal HVAC unit (i.e. a 5 Ton unit to cool a house). When left to default, it is scaled based on the HVAC sizing in house.   
+**discharge_rate** | double | Btu/hr | The rated capacity of the unit as it would relate to a normal HVAC unit (i.e., a 5 Ton unit to cool a house). When left to default, it is scaled based on the HVAC sizing in house.   
 **SOC** | double | % | The state of charge of the system in percent of ice energy available. If store capacity is also set, SOC is the dominant value and will be used.   
 **k** | double | W/m/°C | The coefficient of thermal conductivity in Watts per meter per °C.   
   

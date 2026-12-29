@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 class _GLDObj:
     """
     Private diciontary-like class that calls the GLD API for changing an 
-    object's parameter value when any value is changed (e.g. 
+    object's parameter value when any value is changed (e.g., 
     house1["floor_area"] = 1000. This allows users to interact with something
     that acts like a dictionary to update the model (during runtime) rather
     than having to remember the GLD API calls.

@@ -1,6 +1,6 @@
 ## Overhead and Underground Lines
 
-Overhead and underground (concentric neutral and tape-shield) lines are both supported. Single-phase and three-phase lines with a neutral conductor are supported. Systems with more than 3 phases, i.e. n-phase configurations, are not currently supported. Equations used are consistent with Kersting (2007). 
+Overhead and underground (concentric neutral and tape-shield) lines are both supported. Single-phase and three-phase lines with a neutral conductor are supported. Systems with more than 3 phases, i.e., n-phase configurations, are not currently supported. Equations used are consistent with Kersting (2007). 
 
 ### Line Shunt Admittance
 

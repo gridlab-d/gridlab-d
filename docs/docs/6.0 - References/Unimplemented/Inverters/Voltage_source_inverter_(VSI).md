@@ -140,8 +140,8 @@ Property name | Type | Unit | Description
 **rated_power** | double | [VA] | four_quadrant_control_mode:The per phase rated power of the inverter  
 **P_Out** | double | [VA] | Value to output in four quadrant control mode CONSTANT_PQ and VOLTAGE_SOURCE  
 **Q_Out** | double | [VAr] | Value to output in four quadrant control mode CONSTANT_PQ and VOLTAGE_SOURCE  
-**V_In** | complex | [V] | DC voltage passed in by the DC object (e.g. solar panel or battery)   
-**I_In** | complex | [A] | DC current passed in by the DC object (e.g. solar panel or battery)   
+**V_In** | complex | [V] | DC voltage passed in by the DC object (e.g., solar panel or battery)   
+**I_In** | complex | [A] | DC current passed in by the DC object (e.g., solar panel or battery)   
 **flags** | unit32 | none | Object flag to be used for indication of transient mode inclusion   
 **dynamic_model_mode** | enumeration | none | DELTAMODE: Underlying model to use for transient mode control   
 **inverter_convergence_criterion** | double | none | The maximum change in error threshold for exiting transient mode   
