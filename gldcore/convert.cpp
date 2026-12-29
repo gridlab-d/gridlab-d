@@ -904,8 +904,8 @@ int convert_from_char32(
         Converts a string to a \e char32 property.
         @return 1 on success, 0 on failure, -1 if conversion was incomplete
  **/
-// I�ve changed the signature so that `buffer` is a C-string
-// and `data` is a char array of exactly 32 bytes.
+ // I've changed the signature so that `buffer` is a C-string
+ // and `data` is a char array of exactly 32 bytes.
 
 // signature unchanged
 int convert_to_char32(const char *buffer, void *data, PROPERTY *prop)
